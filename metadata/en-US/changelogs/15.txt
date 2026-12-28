@@ -1,0 +1,6 @@
+# v7.3 (15)
+
+## Fix
+* [AI-Discovered] Solar times not refreshed for polar-night latitudes (issue #5)
+* [AI-Discovered] Widget shows stale sunrise/sunset after setting polar-night location (issue #4)
+* [AI-Discovered] Sunrise/sunset off by 24h for locations near the 180° meridian (issue #3)
