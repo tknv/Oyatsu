@@ -81,6 +81,8 @@ object SunriseWidgetAlarmUtils {
         val todaySunset = getSunriseSunsetTime(context, appWidgetId, currentLatitude, currentLongitude, pseudToday, false, false)
 
         if (todaySunrise == null || todaySunset == null) {
+            // Polar day/night has no usable daytime interval. Cancel both the
+            // AlarmManager intent and any previously queued WorkManager update.
             cancelAlarm(context, appWidgetId)
             return
         }
@@ -152,16 +154,27 @@ object SunriseWidgetAlarmUtils {
                 }
                 return it
             } ?: run {
-                // 白夜・極夜: 以前の値が残らないように削除する
-                prefs.edit {
-                    remove(storedTimeKey)
-                    remove(storedCacheKeyName)
-                }
+                // 白夜・極夜: 以前の値が残らないように削除する。
+                clearCachedSolarTime(prefs, storedTimeKey, storedCacheKeyName)
                 return null
             }
         } catch (e: Exception) {
+            // A failed calculation must never leave a value from an older
+            // location/date available to a later widget refresh.
+            clearCachedSolarTime(prefs, storedTimeKey, storedCacheKeyName)
             Log.e(TAG, "Error calculating sunrise/sunset for widget $appWidgetId: ${e.message}", e)
             return null
+        }
+    }
+
+    private fun clearCachedSolarTime(
+        prefs: android.content.SharedPreferences,
+        storedTimeKey: String,
+        storedCacheKeyName: String
+    ) {
+        prefs.edit {
+            remove(storedTimeKey)
+            remove(storedCacheKeyName)
         }
     }
 
