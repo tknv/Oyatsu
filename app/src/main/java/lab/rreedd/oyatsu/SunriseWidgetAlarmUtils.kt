@@ -25,7 +25,8 @@ object SunriseWidgetAlarmUtils {
     const val PREF_SUNSET_TIME_PREFIX = "sunset_time_"
     const val PREF_LATITUDE_PREFIX = "latitude_"
     const val PREF_LONGITUDE_PREFIX = "longitude_"
-    const val PREF_LAST_CALC_DATE_PREFIX = "last_calc_date_"
+    const val PREF_SUNRISE_CACHE_KEY_PREFIX = "sunrise_cache_key_"
+    const val PREF_SUNSET_CACHE_KEY_PREFIX = "sunset_cache_key_"
 
     const val DEFAULT_LATITUDE = 35.681444600642514
     const val DEFAULT_LONGITUDE = 139.76579265965165
@@ -120,12 +121,14 @@ object SunriseWidgetAlarmUtils {
         val todayDateString = dateFormat.format(targetDate.time)
 
         val storedTimeKey = (if (isSunrise) PREF_SUNRISE_TIME_PREFIX else PREF_SUNSET_TIME_PREFIX) + appWidgetId
-        val storedDateKey = PREF_LAST_CALC_DATE_PREFIX + appWidgetId
+        val storedCacheKeyName = (if (isSunrise) PREF_SUNRISE_CACHE_KEY_PREFIX else PREF_SUNSET_CACHE_KEY_PREFIX) + appWidgetId
+        // 日付・場所・タイムゾーンのいずれかが変わればキャッシュは無効
+        val cacheKey = "$todayDateString|$latitude|$longitude|${targetDate.timeZone.id}"
 
         val storedMillis = prefs.getLong(storedTimeKey, -1L)
-        val lastCalcDate = prefs.getString(storedDateKey, null)
+        val storedCacheKey = prefs.getString(storedCacheKeyName, null)
 
-        if (!forceRecalc && storedMillis != -1L && lastCalcDate == todayDateString) {
+        if (!forceRecalc && storedMillis != -1L && storedCacheKey == cacheKey) {
             val storedCalendar = Calendar.getInstance().apply { timeInMillis = storedMillis }
             return storedCalendar
         }
@@ -139,10 +142,15 @@ object SunriseWidgetAlarmUtils {
 
                 prefs.edit {
                     putLong(storedTimeKey, it.timeInMillis)
-                    putString(storedDateKey, todayDateString)
+                    putString(storedCacheKeyName, cacheKey)
                 }
                 return it
             } ?: run {
+                // 白夜・極夜: 以前の値が残らないように削除する
+                prefs.edit {
+                    remove(storedTimeKey)
+                    remove(storedCacheKeyName)
+                }
                 return null
             }
         } catch (e: Exception) {

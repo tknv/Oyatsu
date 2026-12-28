@@ -177,19 +177,21 @@ class Oyatsu : AppWidgetProvider() {
                 views.setImageViewResource(R.id.widget_background_image, android.R.color.transparent)
             }
 
-            val selfUpdateIntent = Intent(context, Oyatsu::class.java).apply {
-                action = ACTION_WIDGET_CLICK_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
-                data = Uri.parse("oyatsu://widget/click/$appWidgetId")
-            }
-            val selfUpdatePendingIntent = PendingIntent.getBroadcast(context, appWidgetId, selfUpdateIntent, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-            views.setOnClickPendingIntent(R.id.widget_root_layout, selfUpdatePendingIntent)
         } else {
-            japaneseTimeText = context.getString(R.string.location_not_set_tap_to_set)
-            timeMoonLine = japaneseTimeText
-            sunTime = context.getString(R.string.fetching_location)
-            views.setInt(R.id.widget_root_layout, "setBackgroundResource", android.R.color.transparent)
+            // 白夜・極夜: 不定時法の時刻は定義できないので、月の情報だけ表示する
+            timeMoonLine = MoonPhase.describeJa(Calendar.getInstance())
+            sunTime = context.getString(R.string.no_sunrise_sunset)
+            views.setImageViewResource(R.id.widget_background_image, android.R.color.transparent)
         }
+
+        // タップ更新は日の出がない場合も有効にする
+        val selfUpdateIntent = Intent(context, Oyatsu::class.java).apply {
+            action = ACTION_WIDGET_CLICK_UPDATE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
+            data = Uri.parse("oyatsu://widget/click/$appWidgetId")
+        }
+        val selfUpdatePendingIntent = PendingIntent.getBroadcast(context, appWidgetId, selfUpdateIntent, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        views.setOnClickPendingIntent(R.id.widget_root_layout, selfUpdatePendingIntent)
 
         // 日出・日入の補足情報 (括弧書き)
         val sunTimeLine = if (sunTime.isNotEmpty()) "($sunTime)" else ""
