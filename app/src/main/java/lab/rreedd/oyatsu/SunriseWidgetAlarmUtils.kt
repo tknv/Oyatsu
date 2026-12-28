@@ -120,13 +120,16 @@ object SunriseWidgetAlarmUtils {
         forceRecalc: Boolean
     ): Calendar? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val todayDateString = dateFormat.format(targetDate.time)
+        val solarDate = MeeusSunCalc.getSolarDateCalendar(targetDate, longitude)
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = solarDate.timeZone
+        }
+        val todayDateString = dateFormat.format(solarDate.time)
 
         val storedTimeKey = (if (isSunrise) PREF_SUNRISE_TIME_PREFIX else PREF_SUNSET_TIME_PREFIX) + appWidgetId
         val storedCacheKeyName = (if (isSunrise) PREF_SUNRISE_CACHE_KEY_PREFIX else PREF_SUNSET_CACHE_KEY_PREFIX) + appWidgetId
         // 日付・場所・タイムゾーンのいずれかが変わればキャッシュは無効
-        val cacheKey = "$todayDateString|$latitude|$longitude|${targetDate.timeZone.id}"
+        val cacheKey = "$todayDateString|$latitude|$longitude|${solarDate.timeZone.rawOffset}"
 
         val storedMillis = prefs.getLong(storedTimeKey, -1L)
         val storedCacheKey = prefs.getString(storedCacheKeyName, null)

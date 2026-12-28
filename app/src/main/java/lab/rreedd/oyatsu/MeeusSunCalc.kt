@@ -1,6 +1,7 @@
 package lab.rreedd.oyatsu
 
 import java.util.Calendar
+import java.util.SimpleTimeZone
 import java.util.TimeZone
 import kotlin.math.*
 
@@ -24,7 +25,26 @@ object MeeusSunCalc {
     }
 
     /**
-     * Meeusアルゴリズム（NOAA準拠）に基づく日の出・日の入り計算
+     * 経度に対応する地方平均太陽時の日付に変換する。
+     *
+     * このアプリは地点のタイムゾーンを別途保持していないため、経度から
+     * 地方平均太陽時の UTC オフセット (longitude * 4 分) を求める。
+     * 日付変更線付近では端末の日付と地点側の日付が異なるため、
+     * イベント計算とキャッシュの日付判定の両方でこの Calendar を使う。
+     */
+    fun getSolarDateCalendar(targetDate: Calendar, longitude: Double): Calendar {
+        require(longitude in -180.0..180.0) { "Longitude must be in -180..180" }
+        val offsetMillis = (longitude * 4.0 * 60_000.0).roundToInt()
+        val solarTimeZone = SimpleTimeZone(offsetMillis, "Oyatsu/SolarTime")
+        return (targetDate.clone() as Calendar).apply {
+            timeZone = solarTimeZone
+            timeInMillis = targetDate.timeInMillis
+        }
+    }
+
+    /**
+     * Meeusアルゴリズム（NOAA準拠）に基づく日の出・日の入り計算。
+     * targetDate は計算対象の瞬間を表し、日付は経度から求めた地方太陽時で決める。
      */
     fun getSunriseSunsetTime(
         targetDate: Calendar,
@@ -32,10 +52,11 @@ object MeeusSunCalc {
         longitude: Double,
         isSunrise: Boolean
     ): Calendar? {
-        val tzOffsetHours = targetDate.timeZone.getOffset(targetDate.timeInMillis) / 3600000.0
+        val solarDate = getSolarDateCalendar(targetDate, longitude)
+        val tzOffsetHours = solarDate.timeZone.getOffset(solarDate.timeInMillis) / 3600000.0
 
-        // その日の午前0時（ローカルタイム）を基準にする
-        val cal = targetDate.clone() as Calendar
+        // 地点の地方平均太陽時における対象日の午前0時を基準にする
+        val cal = solarDate.clone() as Calendar
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
