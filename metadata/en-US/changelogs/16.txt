@@ -1,0 +1,4 @@
+# v7.4 (16)
+
+## Fix
+* Set up Android SDK v2 > v4
