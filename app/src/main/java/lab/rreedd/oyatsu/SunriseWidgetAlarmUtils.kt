@@ -3,6 +3,7 @@ package lab.rreedd.oyatsu
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -99,7 +100,9 @@ object SunriseWidgetAlarmUtils {
 
     private fun scheduleWork(context: Context, nextUpdateMillis: Long, appWidgetId: Int) {
         val workRequest = OneTimeWorkRequestBuilder<SunriseUpdateWorker>()
-            .setInitialDelay(nextUpdateMillis - System.currentTimeMillis(), TimeUnit.MILLISECONDS)
+            // 過去の時刻が渡されても連続実行にならないよう、最低1分は空ける
+            .setInitialDelay((nextUpdateMillis - System.currentTimeMillis()).coerceAtLeast(60_000L), TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(AppWidgetManager.EXTRA_APPWIDGET_ID to appWidgetId))
             .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
             .addTag("WidgetUpdate$appWidgetId")
             .build()
@@ -163,7 +166,12 @@ object SunriseWidgetAlarmUtils {
         override fun doWork(): Result {
             val appWidgetId = inputData.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
             if (appWidgetId == -1) return Result.failure()
-            SunriseWidgetAlarmUtils.scheduleNextUpdate(Calendar.getInstance(), applicationContext, appWidgetId)
+            // 削除済みのウィジェットは更新も再予約もしない
+            val widgetIds = AppWidgetManager.getInstance(applicationContext)
+                .getAppWidgetIds(ComponentName(applicationContext, Oyatsu::class.java))
+            if (appWidgetId !in widgetIds) return Result.success()
+            // 表示を更新してから、次回の更新を予約する
+            Oyatsu().proceedWithWidgetUpdate(Calendar.getInstance(), applicationContext, appWidgetId, forceSunriseRecalc = false)
             return Result.success()
         }
     }
@@ -237,5 +245,6 @@ object SunriseWidgetAlarmUtils {
     fun cancelAlarm(context: Context, appWidgetId: Int) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(createAlarmPendingIntent(context, appWidgetId))
+        WorkManager.getInstance(context).cancelUniqueWork("WidgetUpdateWork$appWidgetId")
     }
 }
